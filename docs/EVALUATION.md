@@ -23,8 +23,9 @@ The 243 cases come from 81 recipes, so they are not 243 independent recipes.
 
 - The full engine is the best method: the original catalogue recipe is in the top 5 in 99.2% of the offline
   masking cases (241 of 243), **5.7 times** the random-order baseline measured in the same test (17.3%).
-  (Picking 5 of all 82 recipes uniformly at random would give about 6.1%; the random-order baseline is higher
-  because it ranks only the recipes that pass the same filters.)
+  (Picking 5 of all 82 recipes uniformly at random would give about 6.1%. The baseline is higher because both the engine
+  and the random order rank the same candidates: recipes that share at least one main ingredient with the selection,
+  44.7 per case on average (2 to 73). A random order of that set is expected to reach 17.8% Top-5; we measured 17.3%.)
 - Coverage is the strongest single signal and TF-IDF similarity lifts Top-1/Top-3 and MRR on top of it.
 - The NetworkX graph does **not** improve this retrieval test: switching it off gives a slightly higher MRR
   (0.914 vs 0.904). This test only asks "find the hidden dish from part of its ingredients", which coverage and

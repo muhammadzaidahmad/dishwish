@@ -29,6 +29,10 @@ cooking). They were replaced as below. Values are kcal / protein / carbs / fat p
 | Surmai Fish (King Fish) | 134/22/0/4.5 | 105/20.3/0/2 | USDA FoodData Central (SR Legacy), raw entry: king mackerel, raw |
 | Quail (Bater) | 227/25/0/14 | 192/19.6/0/12.1 | USDA FoodData Central (SR Legacy), raw entry: quail, meat and skin, raw |
 
+For the three cuts marked with the 0.75 yield factor (Beef Nihari Shank, Beef Ribs, Mutton Paya) no directly matching raw
+reference was found, so the values are approximate conversions, not measured raw values; bone content, fat trimming and
+cooking losses can change them.
+
 Rows not changed: grains, flours and pulses already use dry raw values; Chicken Qeema, Beef Qeema, Mutton Qeema,
 offal and the other fish already used raw values. Pakistani 'mutton' is goat or sheep; lamb values are used as the
 closer match to the previous data. All values remain approximate (see DATASET.md).
