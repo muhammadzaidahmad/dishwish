@@ -13,9 +13,23 @@ Dish-Wish has two separate engines, both in `api/engine/`, both deterministic an
 - One **node** per ingredient (261 in the seed; admins can add more).
 - One **edge** per stored row in `public.ingredient_compatibility` with `weight` (0–1), `relation_type` (`co-occurrence`, `complementary`, `flavour-bridge`, `contrast`, `avoid`), `evidence` text and `updated_at`.
 - **Weight meaning:** 1.0 = pairs very well; 0 = should not be combined.
-- **Seed edges (334)** come from co-occurrence in the 35 curated recipes: `weight = 0.5 + 0.5 × min(1, n/3)` where *n* is the number of curated recipes using both ingredients (as core ingredients). The evidence column says "used together in n curated recipes". The graph is **not** artificially complete: most of the 33,670 possible pairs have no stored edge.
+- **Seed edges (602)** come from co-occurrence in the 82 curated recipes: `weight = 0.5 + 0.5 × min(1, n/3)` where *n* is the number of curated recipes using both ingredients (as core ingredients). The evidence column says "used together in n curated recipes". The graph is **not** artificially complete: most of the 33,930 possible pairs have no stored edge.
 - **Missing edges:** when a pair has no stored edge, the engine first looks for an edge between other forms of the same ingredients (e.g. Chicken Breast ↔ Chicken Leg Piece), then falls back to the transparent catalog heuristic in `recommender.pair_weight` (category affinity, shared cooking methods, taste similarity, taste balance). Every value says which source it came from ("catalog heuristic (no stored edge)").
 - **Sync with the database:** the API reads the graph, recipes and settings from Supabase (anon key, public rows only) and caches them for 60 seconds, so admin edits reach recommendations within a minute. If Supabase is unreachable or has no published recipes yet, the bundled copy of the same seed data is used and the response says `data_source: "bundled"`.
+
+### Graph analysis with NetworkX (Admin → Evaluation)
+
+`api/engine/graph_insights.py`, served at `GET /api/admin/graph-insights` (Super Admin only). It is read-only and never
+changes the ranking. On the bundled catalogue (98 linked ingredients, 602 links, one connected component):
+
+- **Hubs:** weighted degree (sum of edge weights): Onion, Green Chilli, Tomato, Fresh Coriander, Garlic, Ginger …
+- **Bridges:** betweenness centrality on edge distance `1.5 − weight`: ingredients that connect different kinds of dishes
+  (Onion, Lemon, Garlic, Almonds, Yogurt, Basmati Rice …).
+- **Ingredient groups:** greedy modularity communities (modularity ≈ 0.25). They match real cooking styles: masala/curry
+  bases, everyday onion-chilli dishes (qeema, aloo), rice and sweets (biryani, kheer), Chinese-style dishes (vinegar, corn
+  flour, capsicum) and fruit chaat.
+- **Strongest pairing path:** `?a=Mutton&b=Lemon` returns the shortest path on edge distance, i.e. the chain of strongest
+  pairings between two ingredients.
 
 ## 2. Recipe suitability pipeline
 

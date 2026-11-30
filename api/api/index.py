@@ -19,6 +19,7 @@ from core.auth import current_admin, current_user  # noqa: E402
 from core import r2, storage  # noqa: E402
 from engine.catalog_db import get_engine  # noqa: E402
 from engine.evaluation import evaluate  # noqa: E402
+from engine.graph_insights import graph_insights, pairing_path  # noqa: E402
 from engine.personalize import personalization_settings, personalize, simulate  # noqa: E402
 from engine.substitutes import substitutes  # noqa: E402
 from engine.recipes import RecipeError, get_recipe_engine  # noqa: E402
@@ -326,6 +327,30 @@ def engine_evaluation(fresh: bool = False, claims: dict = Depends(current_admin)
     """Super Admin: offline accuracy of the recommender (Hit@k, MRR vs baselines) and the allergy safety test."""
     report, (engine, data) = _evaluation_report(fresh)
     return {**report, "data_source": data.source, "weights": engine.settings["weights"]}
+
+
+_graph_cache: dict = {"key": None, "report": None}
+
+
+@app.get("/api/admin/graph-insights")
+def graph_insights_report(a: str | None = Query(None, max_length=80), b: str | None = Query(None, max_length=80),
+                          claims: dict = Depends(current_admin)) -> dict:
+    """Super Admin: NetworkX analysis of the ingredient graph (hubs, bridges, communities, structure).
+
+    With ?a=...&b=... it also returns the strongest chain of pairings between two ingredients.
+    """
+    engine, data = get_engine()
+    key = (engine.graph.number_of_edges(), round(sum(d["weight"] for _, _, d in engine.graph.edges(data=True)), 4))
+    if _graph_cache["key"] != key:
+        _graph_cache.update(key=key, report=graph_insights(engine))
+    report = {**_graph_cache["report"], "data_source": data.source}
+    if a and b:
+        names = {n.casefold(): n for n in engine.catalog}
+        left, right = names.get(a.strip().casefold()), names.get(b.strip().casefold())
+        if not left or not right:
+            raise HTTPException(status_code=422, detail="Unknown ingredient")
+        report["path"] = pairing_path(engine, left, right)
+    return report
 
 
 @app.get("/api/evaluation/summary")

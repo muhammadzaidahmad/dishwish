@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, FlaskConical, Gauge, RefreshCw, ShieldCheck, Target, TrendingUp, Trophy, Users } from 'lucide-react';
+import { CheckCircle2, FlaskConical, Gauge, Network, RefreshCw, ShieldCheck, Target, TrendingUp, Trophy, Users } from 'lucide-react';
 import { Bar, Card, ErrorNote, PageHeader, Spinner, StatCard } from '../../components/ui';
-import { engineEvaluation, type EvalReport, type EvalRow } from '../../lib/adminApi';
+import { engineEvaluation, graphInsights, type EvalReport, type EvalRow, type GraphInsights } from '../../lib/adminApi';
 
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
 const COLORS: Record<string, string> = {
@@ -33,6 +33,70 @@ export function MethodRow({ row, best }: { row: EvalRow; best: boolean }) {
         ))}
       </div>
     </li>
+  );
+}
+
+const GROUP_COLORS = ['#e11d48', '#0f766e', '#4338ca', '#b45309', '#7e22ce', '#047857', '#be185d', '#1d4ed8'];
+
+/** NetworkX analysis of the ingredient graph: structure, hubs, bridges, communities and a pairing path. */
+export function GraphInsightsCard() {
+  const [data, setData] = useState<GraphInsights | null>(null);
+  const [error, setError] = useState('');
+  const [a, setA] = useState('Mutton');
+  const [b, setB] = useState('Lemon');
+  const [path, setPath] = useState<string[] | null | undefined>(undefined);
+  useEffect(() => { graphInsights().then(setData, (e) => setError(e instanceof Error ? e.message : 'Could not load the graph analysis.')); }, []);
+  const findPath = async () => {
+    try { setPath((await graphInsights(a, b)).path ?? null); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Unknown ingredient.'); }
+  };
+  return (
+    <Card title="Ingredient graph analysis (NetworkX)" icon={Network}>
+      {error && <p className="mb-2 text-sm text-crimson">{error}</p>}
+      {!data ? (!error && <Spinner label="Analysing the ingredient graph" />) : (
+        <div className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6" aria-label="Graph structure">
+            {([['Ingredients linked', data.connected_ingredients], ['Links', data.edges], ['Density', data.density.toFixed(3)],
+               ['Components', data.components], ['Groups found', data.communities.length], ['Modularity', data.modularity?.toFixed(2) ?? '—']] as const).map(([l, v]) => (
+              <div key={l} className="rounded-xl border border-stone-200 bg-white p-2 text-center"><p className="text-lg font-bold text-stone-900">{v}</p><p className="text-xs text-stone-600">{l}</p></div>
+            ))}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div>
+              <p className="mb-1.5 font-semibold">Hubs <span className="text-xs font-normal text-stone-600">(weighted degree: pairs with the most ingredients)</span></p>
+              <ul className="space-y-1 text-sm">
+                {data.hubs.map((h) => <li key={h.name} className="flex items-center gap-2"><span className="w-40 truncate">{h.name}</span>
+                  <Bar value={h.strength} max={data.hubs[0].strength} color="#0f766e" label={`${h.name} strength`} /><b className="w-14 text-right">{h.links} links</b></li>)}
+              </ul>
+            </div>
+            <div>
+              <p className="mb-1.5 font-semibold">Bridges <span className="text-xs font-normal text-stone-600">(betweenness: connect different kinds of dishes)</span></p>
+              <ul className="space-y-1 text-sm">
+                {data.bridges.map((h) => <li key={h.name} className="flex items-center gap-2"><span className="w-40 truncate">{h.name}</span>
+                  <Bar value={h.betweenness} max={data.bridges[0].betweenness || 1} color="#4338ca" label={`${h.name} betweenness`} /><b className="w-14 text-right">{h.betweenness.toFixed(2)}</b></li>)}
+              </ul>
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 font-semibold">Ingredient groups <span className="text-xs font-normal text-stone-600">(greedy modularity communities: used together in dishes)</span></p>
+            <ul className="grid gap-2 md:grid-cols-2" aria-label="Ingredient groups">
+              {data.communities.map((c, i) => (
+                <li key={i} className="rounded-xl border p-2.5 text-sm" style={{ borderColor: GROUP_COLORS[i % GROUP_COLORS.length] }}>
+                  <b style={{ color: GROUP_COLORS[i % GROUP_COLORS.length] }}>Group {i + 1} · {c.size} ingredients</b>
+                  <p className="text-stone-700">{c.top.join(', ')}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void findPath(); }}>
+            <label className="text-sm">From<input className="field mt-1 py-2 text-sm" value={a} onChange={(e) => setA(e.target.value)} aria-label="From ingredient" /></label>
+            <label className="text-sm">To<input className="field mt-1 py-2 text-sm" value={b} onChange={(e) => setB(e.target.value)} aria-label="To ingredient" /></label>
+            <button type="submit" className="btn-primary">Strongest pairing path</button>
+            {path !== undefined && <p className="w-full text-sm text-stone-700">{path ? path.join(' → ') : 'These two ingredients are not connected in the graph.'}</p>}
+          </form>
+          <p className="text-xs text-stone-600">Read-only analysis of the {data.data_source} catalog graph; it does not change the ranking.</p>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -112,6 +176,7 @@ export function AdminEvaluationPage() {
           </div>
         </>
       )}
+      <GraphInsightsCard />
     </div>
   );
 }

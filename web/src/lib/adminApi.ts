@@ -278,6 +278,26 @@ export interface EvalReport {
   safety: { profiles: number; recipes_checked: number; violations: number }; data_source: string; weights: Record<string, number>;
   personalization?: { users: number; history_per_user: number; test_cases: number; hit1_global: number; hit1_personal: number; enabled: boolean; strength: number };
 }
+export interface GraphInsights {
+  nodes: number; connected_ingredients: number; edges: number; density: number; components: number; modularity: number | null;
+  hubs: { name: string; links: number; strength: number }[]; bridges: { name: string; betweenness: number }[];
+  communities: { size: number; top: string[] }[]; data_source: string; path?: string[] | null;
+}
+export async function graphInsights(a?: string, b?: string): Promise<GraphInsights> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Log in again to load the graph analysis.');
+  const qs = a && b ? `?${new URLSearchParams({ a, b })}` : '';
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/admin/graph-insights${qs}`, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    throw new Error('Could not reach the recommendation API.');
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : `Graph analysis failed (HTTP ${response.status}).`);
+  return body as GraphInsights;
+}
 export async function engineEvaluation(fresh = false): Promise<EvalReport> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
